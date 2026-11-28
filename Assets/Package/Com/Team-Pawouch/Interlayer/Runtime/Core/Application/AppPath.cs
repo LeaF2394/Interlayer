@@ -45,6 +45,8 @@ public sealed class AppPath : ISingleton {
 		Directory.CreateDirectory(ModsPath);
 		Directory.CreateDirectory(DBPath);
 		Directory.CreateDirectory(SavesPath);
+
+		if(!File.Exists(SettingsFile)) AppSettings.Write(SettingsFile, AppSettings.Default);
 	}
 
 	public void Deconstruct() { }
