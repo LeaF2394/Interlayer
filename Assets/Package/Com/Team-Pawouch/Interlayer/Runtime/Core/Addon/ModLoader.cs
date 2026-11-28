@@ -37,23 +37,23 @@ internal sealed class ModLoader : IModLoader {
 		_loaded.Clear();
 	}
 
-	public IReadOnlyList<ModInfo> LoadAll(string modsRoot) {
+	public void LoadAll(string modsRoot) {
 		_loaded.Clear();
 
 		if(!Directory.Exists(modsRoot)) {
-			Debug.LogWarning($"[ModLoader] Mods root not found: {modsRoot}");
-			return _loaded;
+			Debug.LogWarning($"ModLoader: Mods root not found: {modsRoot}");
+			return;
 		}
 
 		List<ModInfo> mods        = [];
 		string[]      directories = Directory.GetDirectories(modsRoot);
 
-		if(directories.Length <= 0) return [];
+		if(directories.Length <= 0) return;
 
 		foreach(string dir in directories) {
 			string manifestPath = Path.Combine(dir, "Manifest.json");
 			if(!File.Exists(manifestPath)) {
-				Debug.LogWarning($"[ModLoader] Skip (no Manifest.json): {dir}");
+				Debug.LogWarning($"ModLoader: Skip (no Manifest.json): {dir}");
 				continue;
 			}
 
@@ -62,12 +62,12 @@ internal sealed class ModLoader : IModLoader {
 				manifest = JsonConvert.DeserializeObject<ModManifest>(File.ReadAllText(manifestPath));
 			}
 			catch(Exception ex) {
-				Debug.LogError($"[ModLoader] Bad Manifest in {dir}: {ex.Message}");
+				Debug.LogError($"ModLoader: Bad Manifest in {dir}: {ex.Message}");
 				continue;
 			}
 
 			if(manifest == null || string.IsNullOrWhiteSpace(manifest.ModId)) {
-				Debug.LogError($"[ModLoader] Invalid Manifest (no Id): {dir}");
+				Debug.LogError($"ModLoader: Invalid Manifest (no Id): {dir}");
 				continue;
 			}
 
@@ -79,19 +79,22 @@ internal sealed class ModLoader : IModLoader {
 		}
 
 		ResolveAndLoad(mods);
-
-		return _loaded;
 	}
 
 	public void Run(IEnumerable<ModInfo> mods, IRuntime runtime) {
 		foreach(ModInfo mod in mods) {
 			Debug.Log($"{mod.Id} - {( mod.Loaded? "Loaded" : "Errors" )}");
-			string entry = $"{mod.Id}.Entry";
 
 			if(mod.Assembly == null) continue;
 
-			Singleton<CSharpCLR>.ClassInstance!.Assemble(mod.Assembly);
-			Singleton<CSharpCLR>.ClassInstance!.ExecuteStatic(entry, "Main", runtime);
+			System.Diagnostics.Debug.Assert(Singleton<CSharpCLR>.ClassInstance != null, "Singleton<CSharpCLR>.ClassInstance != null");
+
+			try {
+				Singleton<CSharpCLR>.ClassInstance.Assemble(mod.Assembly);
+			}
+			catch(Exception ex) {
+				Debug.LogException(ex);
+			}
 		}
 	}
 
@@ -189,7 +192,7 @@ internal sealed class ModLoader : IModLoader {
 	private static void Fail(ModInfo mod, string reason) {
 		mod.Loaded = false;
 		mod.Error  = reason;
-		Debug.LogError($"[ModLoader] Mod '{mod.Id}' removed from load queue: {reason}");
+		Debug.LogError($"ModLoader: Mod '{mod.Id}' removed from load queue: {reason}");
 	}
 
 	private static bool Satisfies(string installed, string required) {

@@ -11,4 +11,6 @@ public interface IRuntime : ISingleton {
 
 	void Install();
 	void Uninstall();
+
+	internal void Execute(string script);
 }

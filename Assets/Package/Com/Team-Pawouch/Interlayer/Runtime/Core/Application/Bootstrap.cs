@@ -22,33 +22,31 @@ internal static class Bootstrap {
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 	private static void Subsystem() {
 		string[] commands = Environment.GetCommandLineArgs();
-
-		RegisterDispose<CSharpCLR>();
-		RegisterDispose<IRuntime>();
-		RegisterDispose<IModLoader>();
-
-		Class<CSharpCLR>.SetConstructor(CSharpCLR.GetConstructor());
-		Class<IRuntime>.SetConstructor(Bridge.Runtime.GetConstructor());
-		Class<IModLoader>.SetConstructor(ModLoader.GetConstructor());
-
-		Singleton<CSharpCLR>.Construct();
-		Singleton<IRuntime>.Construct(commands, '\0');
-		Singleton<IModLoader>.Construct();
-	}
-
-	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
-	private static void Complete() {
 		Class.Install();
 		Singleton.Install();
 
-		RegisterDispose<AppPath>();
-
 		Class<AppPath>.SetConstructor(AppPath.GetConstructor());
+		Class<CSharpCLR>.SetConstructor(CSharpCLR.GetConstructor());
+		Class<IModLoader>.SetConstructor(ModLoader.GetConstructor());
+		Class<IRuntime>.SetConstructor(Bridge.Runtime.GetConstructor());
 
 		Singleton<AppPath>.Construct();
+		DisposeHelper<AppPath>();
+
+		Debug.Assert(Singleton<AppPath>.ClassInstance != null, "Singleton<AppPath>.ClassInstance != null");
+
+		App.Install(commands, Singleton<AppPath>.ClassInstance, set => {
+			DisposeHelper<CSharpCLR>();
+			DisposeHelper<IModLoader>();
+			DisposeHelper<IRuntime>();
+
+			Singleton<CSharpCLR>.Construct();
+			Singleton<IModLoader>.Construct();
+			Singleton<IRuntime>.Construct();
+		});
 	}
 
-	private static void RegisterDispose<T>() where T : class, ISingleton {
+	private static void DisposeHelper<T>() where T : class, ISingleton {
 		Application.quitting -= Singleton<T>.Dispose;
 		Application.quitting += Singleton<T>.Dispose;
 	}

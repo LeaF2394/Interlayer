@@ -83,4 +83,6 @@ internal sealed class Runtime : MonoBehaviour, IRuntime {
 
 		TickSystem.Uninstall();
 	}
+
+	public void Execute(string script) { }
 }
